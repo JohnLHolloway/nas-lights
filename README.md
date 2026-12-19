@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/JohnLHolloway/nas-lights/actions/workflows/ci.yml/badge.svg)](https://github.com/JohnLHolloway/nas-lights/actions/workflows/ci.yml)
 
-Turn the RGB lighting in your NAS into a status display. NAS Lights is a small web app that drives [OpenRGB](https://openrgb.org) and colors your case by what the server is doing. Each lighting zone can show its own reading: drive temperature on one header, network traffic on a fan strip, ZFS health on another. A scrub makes the lights pulse slowly, and if a pool degrades, every zone starts breathing red.
+With [OpenRGB](https://openrgb.org), the lights in a NAS case can show how hot the drives are while the fan strip shows network traffic. Each zone gets its own reading. If a ZFS pool drops out of `ONLINE`, the alert takes over all the zones, even during quiet hours.
+
+[Docker Compose](#quick-start-docker-compose) · [Existing OpenRGB server](#already-running-openrgb) · [Try the UI with simulated hardware](#development) · [Release notes](CHANGELOG.md)
 
 ![Status tab](docs/screenshots/status-dark.png)
 
@@ -66,13 +68,15 @@ NAS Lights talks to OpenRGB over its network SDK, so it doesn't need OpenRGB ins
 
 ## Quick start (Docker Compose)
 
+The stock file is for an **amd64 Linux host on a trusted network**. Review it first: the OpenRGB container runs privileged with access to `/dev`, and the dashboard on port 6780 has **no login**. On ARM, or if you already have an SDK server, [edit the file](#already-running-openrgb) before starting anything.
+
 ```bash
 mkdir nas-lights && cd nas-lights
 curl -fsSLO https://raw.githubusercontent.com/JohnLHolloway/nas-lights/main/docker-compose.yml
-docker compose up -d
+docker compose config
 ```
 
-Open `http://<your-nas>:6780`.
+After reviewing the configuration, run `docker compose up -d`. Open `http://<your-nas>:6780` and check the controller and readings on **Status** before setting up your [zones](#zones). Keep your usual monitoring and notifications in place. The lights depend on both services running.
 
 The example [`docker-compose.yml`](docker-compose.yml) starts two containers from prebuilt images:
 
@@ -95,7 +99,7 @@ On an ARM NAS the `openrgb` image won't run, because the OpenRGB AppImage is x86
 
 ### Already running OpenRGB?
 
-Delete the `openrgb` service from the compose file and point NAS Lights at your server:
+Remove the `openrgb` service **and** the `depends_on: [openrgb]` line from [`docker-compose.yml`](docker-compose.yml). Under `nas-lights`, change the existing `OPENRGB_HOST` entry to your SDK server’s address:
 
 ```yaml
 environment:
@@ -312,6 +316,8 @@ python tools/fake_openrgb.py --http 6743 &          # device state as JSON on :6
 python tools/fake_host.py /tmp/fakehost --scrub &
 HOST_SYS=/tmp/fakehost/sys HOST_PROC=/tmp/fakehost/proc ZFS_KSTAT=/tmp/fakehost/kstat ZPOOL_STATUS_FILE=/tmp/fakehost/zpool-status.txt NASL_DATA=/tmp/fakehost/data python app/nas_lights.py
 ```
+
+For more on my TrueNAS setup and printer, see [Using the Lapis With My 3D Printer and Home Server](https://www.johnholloway.us/posts/lapis-3-what-i-leave-running.html).
 
 ## Credits and license
 
